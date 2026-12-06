@@ -1,0 +1,19 @@
+{
+  "checkpoint": "../models/component-generator",
+  "vision_processor": "../models/siglip-config",
+  "content_dir": "../inputs/content/images",
+  "style_dir": "../inputs/style/images",
+  "output_dir": "../outputs/generated",
+  "characters": ["词", "神"],
+  "generation": {
+    "device": "cuda:0",
+    "dtype": "float32",
+    "seed": 41,
+    "references": 10,
+    "temperature": 0.7,
+    "top_k": 5,
+    "beam": 1,
+    "length_penalty": 0.7,
+    "max_svg_tokens": 3072
+  }
+}

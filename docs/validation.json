@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-06",
+  "source_unit_tests_passed": 2,
+  "ttc_export": {"content": 13, "style": 13, "missing": 0},
+  "segmentation": {"records": 13, "success": 13, "probability_fields_enabled": false},
+  "vectorization": {"records": 13, "success": 12, "failures": [{"character": "应", "reason": "Incomplete components: expected ['2', '62', '66'], got ['62', '66']"}]},
+  "generation": {"characters": ["词", "神"], "success": 2, "target_svg_required": false, "weights_included": false},
+  "installed_wheel": {"built": true, "installed": true, "template_count": 6763, "source_directory_independent": true, "vector_outputs_match_source": true},
+  "requirements": {"direct_pinned_versions_downloadable": true, "clean_full_dependency_install_tested": false},
+  "license_status": "Preserved upstream Janus licenses. Decomposition code and template redistribution permissions need author confirmation."
+}

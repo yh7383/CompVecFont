@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "font-components"
+version = "0.1.0"
+description = "Font component decomposition and image-conditioned component SVG generation"
+requires-python = ">=3.10"
+dependencies = ["fonttools>=4.51", "CairoSVG>=2.8", "Pillow>=10", "numpy>=1.26,<2"]
+
+[project.scripts]
+font-components = "font_components.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["font_components*", "janus*", "vendor*"]
+
+[tool.setuptools.package-data]
+"vendor.yolo_new.data.component_single" = ["templates.json"]

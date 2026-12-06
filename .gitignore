@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.egg-info/
+/models/
+/inputs/
+/outputs/
+.venv/
+*.pt
+*.pth
+*.safetensors
+*.ttf
+*.otf
+*.ttc
