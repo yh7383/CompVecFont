@@ -1,70 +1,135 @@
-# Font Components
+<div align="center">
 
-本项目分为两个可独立使用的部分，不包含任何神经网络权重、字体文件和训练数据。
+# CompVecFont
 
-## 1. 字形部件拆分
+### Component-aware Autoregressive Generation for Vector Fonts
+
+**Accepted at AAAI 2027**
+
+**Hao Yuan¹ · Cheng Xu² · Xing Chen¹ · Zhouhui Lian²**
+
+¹ Fuzhou University &nbsp;&nbsp; ² Peking University<br>
+Corresponding author: Xing Chen
+
+[中文说明](README_zh-CN.md) · [Method](docs/METHOD.md) · [Installation](#installation) · [Quick start](#quick-start) · [Citation](#citation)
+
+</div>
+
+**CompVecFont generates editable Chinese vector glyphs from a content glyph image and a few style reference images.** It first predicts component-colored raster image tokens and then generates **Component-SVG** tokens, using the raster sequence as visual guidance for vector generation.
+
+![CompVecFont overview: constructing Component-SVG data and generating raster and vector glyphs](assets/framework.png)
+
+*Left: construction of component-structured vector data. Right: content and style conditioning followed by image-token and Component-SVG-token generation. Figure from the authors’ manuscript; the current code release implements the inference workflows described below.*
+
+## What is Component-SVG?
+
+A whole-glyph SVG stores closed contours without explicitly recording Chinese character composition. **Component-SVG associates semantic component labels with their corresponding vector contours.** When a contour spans touching components, decomposition may split curves and complete their boundaries to form closed component contours.
+
+![Whole-glyph SVG compared with the Component-SVG representation](assets/component-svg.png)
+
+This organization supports component-level inspection and editing while retaining vector paths and Bézier geometry. CompVecFont combines this representation with image-token guidance in a unified autoregressive model based on **Janus-Pro-1B**.
+
+## Release status
+
+This is the research code repository for **CompVecFont, accepted at AAAI 2027**. The current release focuses on two usable inference workflows:
+
+| Part | Input | Output | Status |
+| --- | --- | --- | --- |
+| Font export | TTF / OTF / TTC and requested characters | Aligned glyph PNGs and SVG paths | Available; CPU |
+| Component mask inference | Glyph images, segmentation weights, and templates | Component-ID masks and assignment manifest | Available; weights supplied separately |
+| Component vector decomposition | Original glyph paths and saved masks | Component SVGs and normalized vector labels | Available |
+| Raster–vector generation | Content PNGs, style PNGs, task checkpoint, and JSON configuration | Generated glyph images and editable component SVGs | Available; weights supplied separately |
+| Full progressive training and paper evaluation suite | Training corpora and training configuration | Paper-scale models and benchmark results | Not included in this release |
+| Checkpoints, font files, probability fields, and paper datasets | — | — | Not distributed in this repository |
+
+The paper and supplementary-material URLs will be added when public links are available. This repository does not yet provide a paper download or DOI. The figure above describes the full research method; it is not a claim that every training stage or asset is already released.
+
+## Two workflows
+
+### 1. Font component decomposition
 
 ```text
-TTF / OTF / TTC → 同坐标系的 PNG + SVG
-PNG → YOLO 实例分割 → 模板恢复部件 ID → 部件 mask PNG
-原始 SVG + 部件 mask → 原曲线分配 → 规范化部件 SVG
+TTF / OTF / TTC
+    ├── aligned glyph PNG ── segmentation + template matching ── component masks
+    └── original vector outlines + saved component masks ── component SVGs
 ```
 
-矢量结果来自原字体的 L/C 曲线，不是对 mask 轮廓简单描边。原算法可能按交点划分曲线并使用整条子路径回退；失败样本显式记录，不保证任意字体/字符都能成功。
+The reconstruction reuses the original glyph curves through the released curve-assignment algorithm rather than simply tracing mask pixels. Masks are saved independently, so they can be inspected or edited before vector decomposition. Missing components and other failures are recorded explicitly.
 
-## 2. 部件矢量字生成
+### 2. Component-aware vector font generation
 
 ```text
-风格 TTF → 风格 PNG 目录
-内容字 PNG 目录 + 风格 PNG 目录 + JSON 参数 → Janus → 生成字图与部件 SVG
+Style font ── export ── reference PNG directory
+Content font ── export ── content PNG directory
+                           ↓
+             checkpoint + generation/output configuration
+                           ↓
+               image tokens → Component-SVG tokens
+                           ↓
+                  glyph image + editable SVG
 ```
 
-推理不需要目标字 SVG、部件标签或训练 JSONL。每个目标随机选固定种子的 10 张风格参考图，排除同名目标字。当前模型输入/输出协议继承已有 component checkpoint。
+Generation needs **no target SVG, ground-truth glyph image in the requested style, or training JSONL**. The default interface selects ten same-directory style references with a fixed seed, excluding the target character by filename. See [method and implementation notes](docs/METHOD.md) for the paper/release distinction, including category-ID aggregation in the decomposition adapter.
 
-## 安装
+## Installation
 
-建议 Linux + NVIDIA CUDA，Python 3.12。仅导出字体可以使用 CPU。系统先安装 Cairo：
+Tested runtime: **Linux, Python 3.12, PyTorch 2.6.0 + CUDA 12.4, torchvision 0.21.0**. Font export and path normalization can run on CPU. GPU inference requires separately supplied compatible checkpoints.
 
 ```bash
-# Ubuntu / Debian
+git clone https://github.com/yh7383/CompVecFont.git
+cd CompVecFont
+
+# Ubuntu / Debian: system libraries used by Cairo and OpenCV
 sudo apt-get install libcairo2 libgl1 pkg-config
 conda env create -f environment.yml
 conda activate font-components
-# 选择与你的驱动兼容的 PyTorch 包；以下为已验证服务器版本组合。
+
+# Use a PyTorch build compatible with your NVIDIA driver.
 pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
-pip install -r requirements-runtime.txt
-pip install -e . --no-deps
+bash install.sh
+```
+
+`install.sh` installs the pinned runtime dependencies and the project, then runs the lightweight tests. The Python package/CLI name remains `font-components` / `font_components`; the research project is **CompVecFont**.
+
+For CPU-only export and normalization, the core package can be installed without the neural-model dependencies:
+
+```bash
+pip install -e .
 python -m unittest discover -s tests -v
 python -m font_components --help
 ```
 
-`requirements-runtime.txt` 记录验证环境的版本组合。完整全新依赖环境的下载/安装验证情况见 `docs/VALIDATION.md`，不要将源码实测等同于所有操作系统安装成功。
+The runtime and wheel installation were tested on the authors’ existing dependency environment; a completely fresh full GPU dependency installation has not been verified. See [validation details](docs/VALIDATION.md).
 
-## 模型与辅助资产目录
+## Required checkpoints and assets
 
 ```text
-models/                              # 用户自行提供，不在代码包中
-  segmentation.pt                    # one-class YOLO segmentation checkpoint
+models/                               # supplied by the user; excluded from Git
+  segmentation.pt
   component-generator/
     config.json
-    model.safetensors                # 或 Hugging Face 分片及索引
+    model.safetensors                 # or Hugging Face shards and their index
     tokenizer.json
     tokenizer_config.json
     processor_config.json
   siglip-config/
-    config.json                      # 与生成 checkpoint 编码器架构一致
+    config.json
     preprocessor_config.json
-  prob_fields/                       # 可选，原流程的字符部件概率场
+  prob_fields/                        # optional spatial probability maps
     字.npz
 ```
 
-生成 checkpoint 必须包含内容/风格编码器及 VQ 相关完整权重，并包含保存的 ByteLevel tokenizer；普通 Janus 官方权重不能替代任务微调权重。SigLIP 配置目录仅需架构和预处理 JSON，不需要第二份 SigLIP 权重。加载时覆盖 checkpoint 中旧机器的编码器路径，不修改用户的权重文件。
+- The generation checkpoint must contain the task-trained content/style encoders, VQ modules, and language model. An unmodified official Janus checkpoint is not a substitute.
+- Use the checkpoint’s saved **ByteLevel tokenizer**. Input encoding and output decoding are checked against `tokenizer.json`; no vocabulary resizing is performed.
+- The SigLIP directory provides architecture and preprocessing configuration, not a second set of encoder weights. Saved machine-specific encoder paths are overridden at load time.
+- The repository includes templates for **6,763 characters**. Probability fields are not bundled. Without them, segmentation uses geometric template matching; this may differ from the full auxiliary-asset pipeline.
+- Font licenses and the intended use of each externally supplied asset remain applicable. See [source and license notes](docs/THIRD_PARTY.md).
 
-代码包包含约 7.3MB 的字符部件模板 JSON；它不是模型权重。概率场未打包；默认只用几何模板匹配，指定 `--prob-fields` 可恢复原来概率场辅助匹配。没有模板的字符会报告错误，不静默分配到任意部件。
+## Quick start
 
-## 字体导出：拆分与风格图片共用
+Create `characters.txt` containing the desired UTF-8 characters, or provide a JSON list of single characters. For generation, export enough style characters to supply the requested reference count **after excluding each target**.
 
-准备 UTF-8 字符文本 `characters.txt`（直接写字符，可换行）或单字符 JSON 列表。
+### Export content and style images
 
 ```bash
 python -m font_components export-font \
@@ -73,63 +138,93 @@ python -m font_components export-font \
   --font /path/to/style.ttf --characters characters.txt --output inputs/style
 ```
 
-输出 `images/<字>.png`、`svg/<字>.svg`、`glyphs.jsonl`、缺字报告 `export.json`。
-TTF 的二次贝塞尔曲线转换为三次曲线。TTC 可用 `--font-index` 指定子字体。每字包围盒保持宽高比居中，默认留白 16，坐标 0–511；PNG 为 512×512，使用与分割入口一致的黑色填充和 1 像素描边。
-不同的裁切/留白会影响生成风格；应尽量与权重训练时的图片预处理一致。
+Each directory contains `images/<character>.png`, `svg/<character>.svg`, `glyphs.jsonl`, and an `export.json` report. TTC collections support `--font-index`. PNG and SVG share the same transform; the exporter preserves aspect ratio and uses a 512-pixel canvas with default 16-pixel padding.
 
-## mask 与部件矢量
+### Predict masks and decompose vectors
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 python -m font_components segment \
   --input inputs/content/glyphs.jsonl --output outputs/masks \
   --model models/segmentation.pt --device cuda:0
-# 可选：追加 --prob-fields models/prob_fields
+# Optional: append --prob-fields models/prob_fields
+
 python -m font_components vectorize \
   --masks outputs/masks/masks.jsonl --output outputs/components
 ```
 
-mask 白色=部件区域、黑色=背景，512×512，与输入 PNG/SVG 对齐。`masks.jsonl` 存相对路径、部件 ID、boxes 和匹配记录；用户也可以编辑 mask 后重新运行 `vectorize`。目录结构要保持不变。
-最终 `components.jsonl` 包含原始 `svg_paths` 和统一坐标取整、闭合曲线起点及曲线排序后的 `norm_svg_paths`；同时保存各部件 SVG/PNG。错误见记录中的 `error`。输入字体/原字形不会作为包的示例文件重新分发。
+Masks use white for foreground and black for background. The decomposition manifest `components.jsonl` stores raw `svg_paths`, ordered `norm_svg_paths`, and per-record errors. Keep mask paths relative to their manifest when moving a run.
 
-## 模型生成
+### Generate raster and component SVG glyphs
 
-复制并修改 `configs/generate.example.json`，里面所有相对路径均相对于该 JSON 的目录。内容/风格目录是上一步的 `images/`。
+Edit [`configs/generate.example.json`](configs/generate.example.json), setting the checkpoint, SigLIP configuration, content/style image directories, target character list, and output directory. **All relative paths resolve against the JSON file’s directory.**
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python -m font_components generate --config configs/generate.example.json
+CUDA_VISIBLE_DEVICES=0 python -m font_components generate \
+  --config configs/generate.example.json
 ```
 
-`generation` 可配置设备、精度、随机种子、参考张数、图像 temperature/top_k、SVG beam/length_penalty、最大 token 数。JSON 顶层指定 checkpoint、SigLIP 配置、输入输出目录及目标字符列表。
+| Configuration | Purpose | Default |
+| --- | --- | --- |
+| `checkpoint` | Complete component-generation checkpoint | User supplied |
+| `vision_processor` | SigLIP architecture/preprocessing directory | User supplied |
+| `content_dir`, `style_dir`, `output_dir` | Image inputs and new output directory | User supplied |
+| `characters` | Target characters | Explicit JSON list |
+| `generation.references` | Number of reference images excluding the target | `10` |
+| `generation.temperature`, `generation.top_k` | Image-token sampling | `0.7`, `5` |
+| `generation.beam`, `generation.length_penalty` | SVG decoding | `1`, `0.7` |
+| `generation.max_svg_tokens` | SVG generation limit | `3072` |
+| `generation.seed` | Reference selection and sampling seed | `41` |
+| `generation.dtype`, `generation.device` | Numerical precision and device | `float32`, `cuda:0` |
 
-输出：
+`beam=1` is greedy SVG decoding; length penalty does not change the selected sequence in this case. These are release defaults from local tests, not a claim of the paper’s final benchmark protocol.
 
 ```text
 outputs/generated/
   resolved_config.json
-  results.jsonl                      # 参考文件名、随机种子、错误等
-  U8BCD/                             # Unicode 字符码目录
-    image.png                        # 模型生成的字图
-    tokens.txt                       # 原始 SVG token 文本
-    components.svg                   # 带部件 ID 和颜色的 SVG
-    components.png
+  results.jsonl                       # references, seeds, component IDs, errors
+  U8BCD/
+    image.png                         # model-generated raster glyph
+    tokens.txt                        # raw generated SVG token sequence
+    components.svg                    # editable paths with data-component-id
+    components.png                    # rendered component preview
 ```
 
-模型输出先验证指令、闭合、部件标签、EOS，再交给 CairoSVG，防止不完整输出使渲染器卡住；失败时保留图像和 token 文本。所有命令都要求新输出目录，避免覆盖已有结果。
+New output directories are required to avoid overwriting results. The generator checks SVG syntax, closure, component tags, and EOS before rendering. Invalid outputs retain their raw token sequence and are reported in `results.jsonl`; passing these checks does not establish glyph identity or semantic correctness.
 
-## 包结构
+## Validation and reproducibility
 
-- `font_components/fonts.py`：字体→对齐 PNG/SVG。
-- `font_components/splitting.py`：mask 保存、加载和部件曲线重建。
-- `font_components/generation.py`：无目标标签的目录式推理。
-- `font_components/decoding.py`：从原推理脚本提取的图像采样、cache、SVG beam 逻辑。
-- `font_components/tokenizer.py`：校验保存的 tokenizer 后端、token ID 和文本往返一致。
-- `font_components/normalization.py`、`path_order.py`：闭合与排序、逐段几何检查。
-- `janus/`：本项目实际使用的 Janus 模型实现，保留上游版权。
-- `vendor/`：原部件拆分算法与模板；来源和授权状态见 `docs/THIRD_PARTY.md`。
-- `tests/`：无权重的字体和路径测试。
+The released interfaces were exercised independently of the original project directory:
 
-训练实验、历史结果、服务器路径、账号、私有字体和权重均不包含在包中。本次交付范围是你指定的两条推理工作流。
+- TTF quadratic-to-cubic conversion, missing-character reporting, curve ordering, and geometry-preservation tests pass.
+- Two Noto TTC exports produced **13/13** requested glyphs each.
+- Real mask inference succeeded for **13/13** glyphs; vector decomposition succeeded for **12/13** without optional probability fields. The missing component in “应” is reported as an error.
+- Directory-only generation produced valid SVG outputs for “词” and “神”.
+- Building/installing a wheel and using its CLI outside the source checkout passed; installed decomposition outputs matched source execution.
 
-## 开源发布前
+These are **software smoke tests**, not the paper’s benchmark results. The research corpora and full benchmark runner are not in this release. See [validation records](docs/VALIDATION.md), [representation details](docs/METHOD.md), and [troubleshooting](docs/TROUBLESHOOTING.md).
 
-请阅读 `docs/THIRD_PARTY.md`。当前是可测试的源码候选包；拆分代码/模板的授权声明还需要项目作者确认，未擅自把它们标成 MIT。没有创建远端仓库或公开发布。
+## Citation
+
+If this work is useful to your research, please cite:
+
+```bibtex
+@inproceedings{yuan2027compvecfont,
+  title     = {CompVecFont: Component-aware Autoregressive Generation for Vector Fonts},
+  author    = {Yuan, Hao and Xu, Cheng and Chen, Xing and Lian, Zhouhui},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027},
+  note      = {Accepted; publication metadata pending}
+}
+```
+
+Download [`CITATION.bib`](CITATION.bib), or use GitHub’s citation menu backed by [`CITATION.cff`](CITATION.cff). Volume, pages, DOI, and paper URLs will be added after the publication metadata is available.
+
+## Acknowledgments and licensing
+
+We thank the developers of Janus, FontTools, CairoSVG, PyTorch, Transformers, and the segmentation dependencies used by this implementation. Janus copyright notices and the upstream [`LICENSE-CODE`](LICENSE-CODE) / [`LICENSE-MODEL`](LICENSE-MODEL) are preserved.
+
+This work was supported by the National Natural Science Foundation of China (Grant Nos. 62372015 and 92582105), the Leading Projects in Key Research Fields of Language Funded by the National Language Commission, the Center For Chinese Font Design and Research, and the Fujian Provincial Artificial Intelligence Industry Development Technology Project (Grant No. 2025H0042).
+
+The repository does **not** currently declare a single license covering every included component. Decomposition-source and template redistribution declarations still need to be completed by the authors. Do not interpret the upstream Janus MIT notice as a blanket license for all files. See [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
+
+For reproducible bug reports, use the instructions in [`CONTRIBUTING.md`](CONTRIBUTING.md). Please do not attach private fonts, proprietary datasets, access tokens, or model weights to public issues.

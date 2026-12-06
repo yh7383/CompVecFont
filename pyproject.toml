@@ -5,9 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "font-components"
 version = "0.1.0"
-description = "Font component decomposition and image-conditioned component SVG generation"
+description = "CompVecFont (AAAI 2027): component decomposition and raster-vector font generation"
+readme = "README.md"
+keywords = ["font-generation", "Chinese", "SVG", "autoregressive", "CompVecFont"]
+
 requires-python = ">=3.10"
 dependencies = ["fonttools>=4.51", "CairoSVG>=2.8", "Pillow>=10", "numpy>=1.26,<2"]
+
+[project.urls]
+Repository = "https://github.com/yh7383/CompVecFont"
+Documentation = "https://github.com/yh7383/CompVecFont#readme"
+Issues = "https://github.com/yh7383/CompVecFont/issues"
 
 [project.scripts]
 font-components = "font_components.__main__:main"

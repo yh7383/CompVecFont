@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use CompVecFont, please cite the accepted AAAI 2027 paper below."
+type: software
+title: CompVecFont
+version: 0.1.0
+abstract: "Component-aware raster-vector autoregressive generation for editable Chinese vector fonts."
+repository-code: "https://github.com/yh7383/CompVecFont"
+url: "https://github.com/yh7383/CompVecFont"
+authors:
+  - family-names: Yuan
+    given-names: Hao
+    affiliation: Fuzhou University
+  - family-names: Xu
+    given-names: Cheng
+    affiliation: Peking University
+  - family-names: Chen
+    given-names: Xing
+    affiliation: Fuzhou University
+  - family-names: Lian
+    given-names: Zhouhui
+    affiliation: Peking University
+keywords:
+  - Chinese font generation
+  - vector graphics
+  - component representation
+  - autoregressive generation
+  - SVG
+preferred-citation:
+  type: conference-paper
+  title: "CompVecFont: Component-aware Autoregressive Generation for Vector Fonts"
+  authors:
+    - family-names: Yuan
+      given-names: Hao
+    - family-names: Xu
+      given-names: Cheng
+    - family-names: Chen
+      given-names: Xing
+    - family-names: Lian
+      given-names: Zhouhui
+  collection-title: Proceedings of the AAAI Conference on Artificial Intelligence
+  year: 2027
+  notes: "Accepted at AAAI 2027; volume, pages, DOI and paper URL are not yet available."
